@@ -339,7 +339,7 @@ nhóm) đã làm xong - xem [changelog](docs/project-changelog.md).
 
 ## Tác giả
 
-**Vũ Văn Hải** - [github.com/vuhai2002](https://github.com/vuhai2002)
+**Vũ Văn Hải** - [github.com/vuhai0912](https://github.com/vuhai0912)
 
 Xây trên [zca-js](https://github.com/RFS-ADRENO/zca-js) (MIT) và
 [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) (MIT).
