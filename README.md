@@ -39,7 +39,7 @@ Dùng Claude Code (dòng lệnh `claude` hoặc tab Code của ứng dụng Clau
 nguyên đoạn dưới đây.
 
 ```text
-https://github.com/vuhai2002/zalo-archive-mcp
+https://github.com/vuhai0912/zalo-archive-mcp
 Clone project này về folder hiện tại và cài theo đúng hướng dẫn cho tôi đi. Đăng ký MCP global vào Claude và auto start khi khởi động máy tính. Nếu có thiếu gì thì bạn sẽ tự cài thêm cho tôi luôn. Không tự đặt mật khẩu dashboard và không đăng nhập Zalo thay tôi. Khi nào cài xong thì hướng dẫn nhanh từng bước tôi cần phải làm.
 ```
 
@@ -70,7 +70,7 @@ Agent sẽ làm theo mục [Cài đặt](#cài-đặt) và [Gắn vào Claude](#
 Cần Git, Node >= 22.13 và pnpm 11 (`corepack enable`).
 
 ```bash
-git clone https://github.com/vuhai2002/zalo-archive-mcp.git
+git clone https://github.com/vuhai0912/zalo-archive-mcp.git
 ```
 
 ```bash
