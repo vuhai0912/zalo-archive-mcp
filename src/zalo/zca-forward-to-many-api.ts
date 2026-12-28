@@ -8,8 +8,10 @@ export type ForwardManyRequest = {
   threadIds: string[];
   /** Loại tin Zalo (chữ = "1"), xem outbox-zalo-forward-content.ts */
   msgType: string;
-  /** Nội dung tin chuyển tiếp: chữ = `{ message }` */
+  /** Nội dung tin chuyển tiếp: chữ = `{ message }`, có định dạng thì thêm `rtfProps` + `reference` */
   msgInfo: Record<string, unknown>;
+  /** Dấu vết tin gốc Zalo ghi kèm lượt chuyển tiếp; không có thì gửi "null" như Zalo Web với chữ trơn */
+  decorLog?: Record<string, unknown>;
 };
 /** Kết quả theo từng nơi; nơi Zalo không nhắc tới trong câu trả lời thì không có trong Map */
 export type ForwardManyFn = (req: ForwardManyRequest) => Promise<Map<string, ForwardTargetResult>>;
@@ -38,8 +40,9 @@ export function nextClientId(): string {
 /**
  * Chuyển tiếp một nội dung tới nhiều hội thoại trong MỘT lần gọi, đúng API mà hộp Chia sẻ của Zalo dùng (`/api/message/mforward`
  * cho người, `/api/group/mforward` cho nhóm; đo trên Zalo Web 2026-12-08: chữ đi đường này, `msgType` "1", `msgInfo` =
- * `{ message }`). zca-js có `forwardMessage` nhưng gán CÙNG một mã phía máy cho mọi nơi nên không biết mã tin của từng nơi;
- * ở đây mỗi nơi một mã riêng để ghép kết quả. Gắn vào instance zca-js qua `api.custom` như lệnh tra số.
+ * `{ message }`; chữ có định dạng thêm `rtfProps`, xem outbox-zalo-forward-content.ts). zca-js có `forwardMessage` nhưng không
+ * có chỗ cho định dạng, và gán CÙNG một mã phía máy cho mọi nơi nên không biết mã tin của từng nơi; ở đây mỗi nơi một mã riêng
+ * để ghép kết quả. Gắn vào instance zca-js qua `api.custom` như lệnh tra số.
  * - Zalo trả lời có lỗi chung (mã lỗi khác 0): zca-js ném `ZaloApiError` có mã - Zalo đã nhận yêu cầu, chưa gửi tin nào.
  * - Lỗi mạng: ném nguyên lỗi fetch, vòng gửi tự phân loại gửi lại được hay không.
  */
@@ -54,7 +57,7 @@ export function installForwardToManyApi(api: API): ForwardManyFn {
       const fileDomain = a.zpwServiceMap?.file?.[0] ?? ctx.loginInfo?.zpw_service_map_v3?.file?.[0];
       if (!fileDomain) throw new Error("Thiếu file service domain");
       const group = props.threadType === "group";
-      const common = { ttl: 0, msgType: props.msgType, totalIds: props.threadIds.length, msgInfo: JSON.stringify(props.msgInfo), decorLog: "null" };
+      const common = { ttl: 0, msgType: props.msgType, totalIds: props.threadIds.length, msgInfo: JSON.stringify(props.msgInfo), decorLog: JSON.stringify(props.decorLog ?? null) };
       const params = group
         ? { grids: props.threadIds.map((grid, i) => ({ clientId: props.clientIds[i], grid, ttl: 0 })), ...common }
         : { toIds: props.threadIds.map((toUid, i) => ({ clientId: props.clientIds[i], toUid, ttl: 0 })), imei: ctx.imei, ...common };

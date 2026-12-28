@@ -9,12 +9,14 @@ import { openArchiveDatabase } from "../storage/open-archive-database.js";
 import { listOutbox, type OutboxItem } from "../storage/outbox-store.js";
 import { getKillSwitch } from "../storage/send-control-store.js";
 import { replaceFriendDirectory } from "../storage/thread-directory-store.js";
-import type { ForwardManyFn, ForwardTargetResult } from "../zalo/zca-forward-to-many-api.js";
+import type { ForwardManyFn, ForwardManyRequest, ForwardTargetResult } from "../zalo/zca-forward-to-many-api.js";
 import { enqueueForward } from "./enqueue-forward-request.js";
 import { OutboxSender } from "./outbox-sender-loop.js";
 
 const env = parseEnv({});
 const T0 = new Date("2026-03-10T03:00:00.000Z");
+const STYLED_TEXT = "Dê trắng gặm lá";
+const STYLES = [{ start: 0, len: 8, st: "b,c_db342e" }];
 const fetchFailed = (code: string) => new TypeError("fetch failed", { cause: Object.assign(new Error(code), { code }) });
 
 /**
@@ -34,11 +36,13 @@ function setup(answer?: (threadIds: string[], call: number) => Map<string, Forwa
   const idOf = (msgId: string) => (db.prepare("SELECT id FROM messages WHERE msg_id = ?").get(msgId) as { id: number }).id;
 
   const log: string[] = [];
+  const requests: ForwardManyRequest[] = [];
   let calls = 0;
   let msg = 0;
   const forwardMany: ForwardManyFn = async (req) => {
     calls++;
     log.push(`chuyển tiếp ${req.threadType} [${req.threadIds.join(",")}]: ${String(req.msgInfo.message)}`);
+    requests.push(req);
     const a = answer?.(req.threadIds, calls);
     if (a instanceof Error) throw a;
     return a ?? new Map(req.threadIds.map((id) => [id, { ok: true, msgId: String(++msg + 500) }] as const));
@@ -49,7 +53,10 @@ function setup(answer?: (threadIds: string[], call: number) => Map<string, Forwa
     env,
     log: createSilentLogger(),
     forwardMany,
-    sendText: async (threadId, _t, text) => (log.push(`tin thường ${threadId}: ${text}`), { msgId: String(++msg + 900) }),
+    sendText: async (threadId, _t, text, _m, _r, styles) => {
+      log.push(`tin thường ${threadId}: ${text}${styles.length > 0 ? ` (định dạng ${JSON.stringify(styles)})` : ""}`);
+      return { msgId: String(++msg + 900) };
+    },
     forwardText: async (threadId) => (log.push(`chuyển tiếp lẻ ${threadId}`), { msgId: String(++msg + 700) }),
     sleep: async () => {},
     isListenerConnected: () => true,
@@ -57,8 +64,15 @@ function setup(answer?: (threadIds: string[], call: number) => Map<string, Forwa
     now: () => clock,
     random: () => 0,
   });
+  const ctx = { db, env, readOnly: false, now: () => clock };
   const forward = (targets: string[], note?: string) =>
-    enqueueForward({ db, env, readOnly: false, now: () => clock }, { messageIds: [idOf("s1"), idOf("s2")], threadIds: targets, note, createdBy: "mcp" });
+    enqueueForward(ctx, { messageIds: [idOf("s1"), idOf("s2")], threadIds: targets, note, createdBy: "mcp" });
+  /** Tin gốc có chữ đậm màu đỏ (kèm lời nhắn cũng có chữ đậm nếu cần) */
+  const forwardStyled = (targets: string[], note?: string) => {
+    const rawJson = JSON.stringify({ content: { title: STYLED_TEXT, action: "rtf", params: JSON.stringify({ styles: STYLES, ver: 0 }) } });
+    upsertMessage(db, sampleMessage({ msgId: "1000000000000000001", text: STYLED_TEXT, sentAt: "2026-03-09T01:02:00.000Z", rawJson }), { source: "live", receivedAt: T0.toISOString() });
+    return enqueueForward(ctx, { messageIds: [idOf("1000000000000000001")], threadIds: targets, note, noteStyles: note && [{ start: 0, len: 3, st: "b" }], createdBy: "mcp" });
+  };
   /** Chạy vòng gửi tới khi hết việc (mỗi lượt cách 3 giây như nhịp tin lẻ) */
   const drain = async (maxTicks = 20) => {
     for (let i = 0; i < maxTicks; i++) {
@@ -68,7 +82,7 @@ function setup(answer?: (threadIds: string[], call: number) => Map<string, Forwa
   };
   const items = () => listOutbox(db, { limit: 50 }).reverse();
   const statusOf = (threadId: string) => items().filter((i: OutboxItem) => i.threadId === threadId).map((i) => i.status);
-  return { db, log, sender, forward, drain, items, statusOf, advance: (ms: number) => (clock = new Date(clock.getTime() + ms)) };
+  return { db, log, requests, sender, forward, forwardStyled, drain, items, statusOf, advance: (ms: number) => (clock = new Date(clock.getTime() + ms)) };
 }
 
 describe("chuyển tiếp tới nhiều nơi: mỗi phần một lượt, đúng thứ tự", () => {
@@ -142,5 +156,35 @@ describe("chuyển tiếp tới nhiều nơi: mỗi phần một lượt, đúng
     assert.match(s.items().find((i) => i.threadId === "u-la" && i.partNo === 2)!.error ?? "", /phần trước của chuỗi/);
     assert.deepEqual(s.statusOf("u-lan"), ["sent", "sent"]);
     assert.equal(getKillSwitch(s.db).killed, false);
+  });
+});
+
+describe("chuyển tiếp tin có định dạng tới nhiều nơi", () => {
+  it("một lần gọi cho mọi người + một lần cho nhóm, kèm định dạng; không gửi lại từng nơi", async () => {
+    const s = setup();
+    assert.equal(s.forwardStyled(["u-lan", "u-binh", "u-la", "g-1"]).ok, true);
+    await s.drain();
+    assert.deepEqual(s.log, [`chuyển tiếp user [u-lan,u-binh,u-la]: ${STYLED_TEXT}`, `chuyển tiếp group [g-1]: ${STYLED_TEXT}`]);
+    for (const r of s.requests) {
+      assert.deepEqual(JSON.parse(String(r.msgInfo.rtfProps)), { styles: STYLES, ver: 0 });
+      assert.ok(r.decorLog);
+    }
+    assert.ok(s.items().every((i) => i.status === "sent" && i.sentMsgId));
+  });
+
+  it("Zalo từ chối một nơi: riêng nơi đó gửi lại MỘT lần thành tin thường, vẫn còn định dạng", async () => {
+    const s = setup((ids) => new Map(ids.map((id) => [id, id === "u-binh" ? { ok: false, code: "114" } : { ok: true, msgId: `m-${id}` }])));
+    s.forwardStyled(["u-lan", "u-binh"]);
+    await s.drain();
+    assert.deepEqual(s.log, [`chuyển tiếp user [u-lan,u-binh]: ${STYLED_TEXT}`, `tin thường u-binh: ${STYLED_TEXT} (định dạng ${JSON.stringify(STYLES)})`]);
+    assert.deepEqual([s.statusOf("u-lan"), s.statusOf("u-binh")], [["sent"], ["sent"]]);
+  });
+
+  it("lời nhắn có định dạng không có tin gốc để dẫn: gửi từng nơi kiểu thường, vẫn còn định dạng", async () => {
+    const s = setup();
+    s.forwardStyled(["u-lan", "u-binh"], "Nhờ mọi người xem");
+    await s.drain();
+    const note = `Nhờ mọi người xem (định dạng ${JSON.stringify([{ start: 0, len: 3, st: "b" }])})`;
+    assert.deepEqual(s.log, [`chuyển tiếp user [u-lan,u-binh]: ${STYLED_TEXT}`, `tin thường u-lan: ${note}`, `tin thường u-binh: ${note}`]);
   });
 });

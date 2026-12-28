@@ -196,8 +196,9 @@ Thao tác trên một tin ở dashboard (rê chuột: Trả lời, Chia sẻ, Th
   "đang soạn". Mục chuyển tiếp cũ (trước migration 37, không có `part_no`) vẫn đi từng nơi bằng
   `api.forwardMessage({ message }, [threadId])`. Dashboard chỉ chuyển tiếp tin chữ và link.
   Nội dung lấy nguyên từ kho (`outbox/forward-source-content.ts`): chữ gốc + định dạng gốc trong `content.params` (giữ mã Zalo
-  hiểu, cả màu ngoài 4 màu của thanh định dạng; bỏ mã lạ, đoạn rỗng). zca-js `forwardMessage` chỉ mang chữ trơn, nên mục có
-  định dạng đi bằng `sendMessage` kèm `styles`; mục chữ trơn vẫn đi bằng API chuyển tiếp.
+  hiểu, cả màu ngoài 4 màu của thanh định dạng; bỏ mã lạ, đoạn rỗng). API chuyển tiếp của Zalo mang được định dạng (ô
+  `rtfProps`, xem "Một lượt nhiều nơi"); riêng hàm `forwardMessage` của zca-js không có chỗ cho ô đó, nên mục chuyển tiếp cũ
+  có định dạng đi bằng `sendMessage` kèm `styles`.
 - **Chuyển tiếp từ MCP** (`forward_message`, `mcp/forward-message-tool.ts`, người dùng chốt 05/12/2026): cùng
   `enqueueForward`, nhận tới 20 tin và có thư mục media nên chuyển tiếp được cả ảnh / video / file đã tải về kho (đọc lại file
   như `send_file` với số đính kèm, giữ dạng gốc: file gửi dạng file vẫn là thẻ file). Kiểm daemon sẵn sàng và kill switch
@@ -207,12 +208,17 @@ Thao tác trên một tin ở dashboard (rê chuột: Trả lời, Chia sẻ, Th
   tách); chú thích ảnh là phần chữ ngay sau; chữ trùng y chỉ một lần (giữ bản có định dạng); lời nhắn ở cuối. Mỗi nơi một
   chuỗi mục đánh `part_no`.
 - **Một lượt nhiều nơi** (`outbox/outbox-fanout-sender.ts`): mục tin lẻ có `batch_id` + `part_no` là một phần chuyển tiếp;
-  vòng gửi giành mọi nơi của phần đó rồi gửi chung. Chữ trơn đi API chuyển tiếp nhiều nơi của Zalo
+  vòng gửi giành mọi nơi của phần đó rồi gửi chung. Tin chữ đi API chuyển tiếp nhiều nơi của Zalo
   (`zalo/zca-forward-to-many-api.ts`, `/api/message/mforward` + `/api/group/mforward`, tối đa 100 nơi một lần, mỗi nơi một
   clientId riêng để ghép mã tin) như hộp Chia sẻ của Zalo Web (đo 2026-12-08: `msgType` "1", `msgInfo` = `{ message }`).
-  Nơi Zalo từ chối (hoặc cả lần gọi bị Zalo trả mã lỗi) gửi lại một lần thành tin thường; Zalo không nhắc tới nơi nào thì
-  nơi đó hỏng + khóa; lỗi mạng chưa rời máy thì cả lượt về hàng đợi. Chữ có định dạng, chùm ảnh: gửi từng nơi kiểu thường,
-  cách 1 giây. Một ảnh lẻ (`outbox/outbox-zalo-forward-content.ts` đọc link + kích thước từ dữ liệu gốc của tin) đi như
+  Chữ có định dạng của một tin gốc thêm vào `msgInfo` ô `rtfProps` (chuỗi JSON `{"styles":[...],"ver":0}`, cùng dạng
+  `content.params`) và `reference`, kèm `decorLog`, đều trỏ về mã tin + giờ của tin gốc (theo Zalo PC; gửi thật 2026-12-26 tới
+  hội thoại 1-1: giữ nguyên chữ đậm, màu, cỡ chữ, gạch đầu dòng, cả đoạn mang nhiều mã như `b,c_...`). Để định dạng ở
+  `textProperties` thì Zalo lặng lẽ bỏ hết. Chưa đo trên Zalo thật: nhóm, và `rtfProps` khi thiếu `reference` / `decorLog`.
+  Nơi Zalo từ chối (hoặc cả lần gọi bị Zalo trả mã lỗi) gửi lại một lần thành tin thường, vẫn kèm định dạng; Zalo không nhắc
+  tới nơi nào thì nơi đó hỏng + khóa; lỗi mạng chưa rời máy thì cả lượt về hàng đợi. Gửi từng nơi kiểu thường, cách 1 giây:
+  chùm ảnh, và chữ có định dạng không dẫn được tới tin gốc (lời nhắn kèm, tin gốc đã xóa khỏi kho hay chỉ có mã tạm từ điện
+  thoại). Một ảnh lẻ (`outbox/outbox-zalo-forward-content.ts` đọc link + kích thước từ dữ liệu gốc của tin) đi như
   Zalo Web (đo 2026-12-08), không tải ảnh lên lại, lần lượt từng nơi (`zalo/zca-forward-photo-by-renew-link-api.ts`):
   xin Zalo cấp link ảnh mới cho nơi nhận (`/api/message/renewlink`, cùng lệnh + cùng kênh nhận link trả sau qua WS với việc
   xin lại link media hết hạn), rồi gửi `/api/message/forward` / `/api/group/forward` (`msgType` 2) kèm link mới. Zalo

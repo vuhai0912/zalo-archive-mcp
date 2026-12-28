@@ -12,7 +12,7 @@ import type { ZaloForwardContent } from "./outbox-zalo-forward-content.js";
 
 /** Zalo Web cho chọn tối đa 100 nơi mỗi lần Chia sẻ */
 export const MAX_TARGETS_PER_CALL = 100;
-/** Nơi phải gửi kiểu thường (chữ có định dạng, chùm ảnh, Zalo từ chối chuyển tiếp...): cách nhau chừng này */
+/** Nơi phải gửi kiểu thường (chùm ảnh, lời nhắn có định dạng, Zalo từ chối chuyển tiếp...): cách nhau chừng này */
 const ONE_BY_ONE_GAP_MS = 1_000;
 
 export type FanoutDeps = {
@@ -34,10 +34,10 @@ export type FanoutDeps = {
  * `batch_id` + `part_no`, cùng nội dung, mỗi mục một nơi. Phần sau chỉ bắt đầu khi phần này xong ở mọi nơi, nên nơi nào cũng
  * nhận đúng thứ tự gốc (Zalo bắn mọi tin song song nên hay lệch thứ tự).
  *
- * Chữ trơn (`many`): một lần gọi API chuyển tiếp cho mọi người + một lần cho mọi nhóm (mỗi lần tối đa 100 nơi). Một ảnh lẻ
- * (`photo`): Zalo cấp link ảnh mới rồi chuyển tiếp, lần lượt từng nơi, không tải ảnh lên lại. Nơi Zalo từ chối (hoặc cả lần gọi
- * bị Zalo trả lỗi) thì gửi lại nơi đó kiểu thường MỘT lần. Lỗi mạng mà yêu cầu chưa rời máy thì trả các
- * mục chưa xong về hàng đợi. Lỗi không rõ Zalo đã nhận chưa thì đánh hỏng (và khóa như mọi lỗi gửi), không gửi lại.
+ * Tin chữ (`many`, cả chữ có định dạng): một lần gọi API chuyển tiếp cho mọi người + một lần cho mọi nhóm (mỗi lần tối đa 100
+ * nơi). Một ảnh lẻ (`photo`): Zalo cấp link ảnh mới rồi chuyển tiếp, lần lượt từng nơi, không tải ảnh lên lại. Nơi Zalo từ chối
+ * (hoặc cả lần gọi bị Zalo trả lỗi) thì gửi lại nơi đó kiểu thường MỘT lần, vẫn kèm định dạng. Lỗi mạng mà yêu cầu chưa rời máy
+ * thì trả các mục chưa xong về hàng đợi. Lỗi không rõ Zalo đã nhận chưa thì đánh hỏng (và khóa như mọi lỗi gửi), không gửi lại.
  */
 export async function sendFanoutPart(items: OutboxItem[], content: ZaloForwardContent | null, d: FanoutDeps): Promise<number> {
   const oneByOne: OutboxItem[] = [];
@@ -74,7 +74,8 @@ type ChunkOutcome = { fallback: OutboxItem[]; retryAfterMs: number };
 async function forwardChunk(chunk: OutboxItem[], content: Extract<ZaloForwardContent, { kind: "many" }>, d: FanoutDeps): Promise<ChunkOutcome> {
   let results;
   try {
-    results = await d.forwardMany!({ threadType: chunk[0]!.threadType, threadIds: chunk.map((i) => i.threadId), msgType: content.msgType, msgInfo: content.msgInfo });
+    const { msgType, msgInfo, decorLog } = content;
+    results = await d.forwardMany!({ threadType: chunk[0]!.threadType, threadIds: chunk.map((i) => i.threadId), msgType, msgInfo, decorLog });
   } catch (err) {
     if (isNotSentNetworkError(err)) {
       d.log.warn({ ids: chunk.map((i) => i.id), err }, "Mạng chưa sẵn sàng, lượt chuyển tiếp chưa rời máy - trả về hàng đợi");

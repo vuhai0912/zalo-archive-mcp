@@ -17,15 +17,16 @@ export type SendOneDeps = {
 
 /**
  * Gửi MỘT mục đã giành (`sending`) và ghi kết quả; trả số ms vòng gửi nên chờ trước lượt sau.
- * - Mục có file: ảnh / file trước, chữ sau. Chuyển tiếp chữ trơn: API chuyển tiếp của Zalo (trừ khi `allowForwardApi` = false,
- *   vd lượt chuyển tiếp nhiều nơi vừa bị Zalo từ chối nơi này: gửi lại thành tin chữ thường). Còn lại: tin chữ thường.
+ * - Mục có file: ảnh / file trước, chữ sau. Mục chuyển tiếp cũ chữ trơn: API chuyển tiếp của Zalo (trừ khi `allowForwardApi`
+ *   = false, vd lượt chuyển tiếp nhiều nơi vừa bị Zalo từ chối nơi này: gửi lại thành tin chữ thường). Còn lại: tin chữ thường.
  * - Lỗi mạng mà yêu cầu chưa rời máy: trả mục về hàng đợi, tạm dừng, gửi lại sau.
  * - Lỗi khác: đánh hỏng; bật khóa khẩn cấp, trừ tin tới người chưa kết bạn (non-friend-send-failure-guard.ts).
  */
 export async function sendOneClaimedItem(item: OutboxItem, d: SendOneDeps, allowForwardApi = true): Promise<number> {
   const { db, log } = d;
   try {
-    // Chữ có định dạng: gửi như tin thường kèm định dạng gốc, vì API chuyển tiếp chỉ mang chữ trơn
+    // Chỉ còn mục chuyển tiếp cũ (xếp trước khi có `part_no`) đi `forwardText`. Hàm này (`forwardMessage` của zca-js) không có chỗ
+    // cho định dạng, nên chữ có định dạng gửi như tin thường kèm định dạng gốc
     const plainForward = allowForwardApi && item.forwardOf !== null && item.styles.length === 0;
     const result: SendResult =
       item.files.length > 0

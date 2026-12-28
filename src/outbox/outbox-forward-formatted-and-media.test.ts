@@ -66,7 +66,7 @@ function setup() {
 }
 
 describe("chuyển tiếp giữ nguyên định dạng và ảnh / file của tin gốc", () => {
-  it("tin chữ có định dạng: giữ mã gốc (cả màu riêng), bỏ mã lạ và đoạn rỗng; daemon gửi như tin thường kèm định dạng, tới mọi nơi trong một lượt", async () => {
+  it("tin chữ có định dạng: giữ mã gốc (cả màu riêng), bỏ mã lạ và đoạn rỗng; daemon chuyển tiếp kèm định dạng, một lần gọi cho mọi người + một lần cho nhóm", async () => {
     const s = setup();
     assert.equal(s.fwd(["2"]).ok, true);
     const items = listOutbox(s.db, { limit: 10 }).reverse();
@@ -86,7 +86,13 @@ describe("chuyển tiếp giữ nguyên định dạng và ảnh / file của ti
       env,
       log: createSilentLogger(),
       sendText: async (threadId, _t, _text, _m, _r, styles) => (calls.push(`gửi ${threadId} kèm ${styles.length} định dạng`), { msgId: "901" }),
-      forwardText: async (threadId) => (calls.push(`chuyển tiếp ${threadId}`), { msgId: "900" }),
+      forwardText: async (threadId) => (calls.push(`chuyển tiếp lẻ ${threadId}`), { msgId: "900" }),
+      forwardMany: async ({ threadType, threadIds, msgInfo }) => {
+        const { styles } = JSON.parse(String(msgInfo.rtfProps)) as { styles: unknown };
+        assert.deepEqual(styles, items[0]!.styles);
+        calls.push(`chuyển tiếp ${threadType} [${threadIds.join(",")}]`);
+        return new Map(threadIds.map((id) => [id, { ok: true, msgId: `m-${id}` }] as const));
+      },
       sleep: async () => {},
       isListenerConnected: () => true,
       isReadOnly: () => false,
@@ -94,7 +100,7 @@ describe("chuyển tiếp giữ nguyên định dạng và ảnh / file của ti
       random: () => 0,
     });
     await sender.tick();
-    assert.deepEqual(calls, ["gửi u-lan kèm 3 định dạng", "gửi g-1 kèm 3 định dạng"]);
+    assert.deepEqual(calls, ["chuyển tiếp user [u-lan]", "chuyển tiếp group [g-1]"]);
   });
 
   it("nhiều tin: đúng thứ tự gốc, mỗi tin một phần (file gửi dạng file vẫn là thẻ file, chú thích trùng chỉ một lần), rồi lời nhắn", () => {

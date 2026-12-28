@@ -284,3 +284,10 @@ Bản gọn theo tính năng. Ví dụ và số liệu chỉ mô tả hành vi, 
   mục nào vừa bị bỏ. Ô Ghim trong cửa sổ Tạo bình chọn của dashboard cũng được kiểm như vậy.
 - Daemon làm trên Zalo rồi lấy lại kết quả ngay. Khóa khẩn cấp và chế độ Chỉ đọc chặn mọi việc bình chọn; Zalo từ chối (vd nhóm
   chỉ cho trưởng nhóm tạo bình chọn) thì báo lỗi nguyên văn, không bật khóa khẩn cấp.
+
+## 2026-12-26: chuyển tiếp tin có định dạng bằng lệnh Chia sẻ của Zalo
+
+- Chuyển tiếp tin chữ có định dạng (đậm, màu...) đi bằng đúng lệnh Chia sẻ của Zalo như tin chữ trơn: một lần gọi cho mọi người
+  và một lần cho mọi nhóm (tối đa 100 nơi mỗi lần), thay vì gửi lại thành tin thường cho từng nơi, cách nhau 1 giây. Lệnh này
+  mang được định dạng, trước đây kho hiểu nhầm là chỉ mang chữ trơn.
+- Nơi Zalo từ chối thì gửi lại một lần thành tin thường, vẫn giữ định dạng. Lời nhắn kèm có định dạng vẫn gửi kiểu thường.
