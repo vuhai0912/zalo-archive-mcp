@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Logger } from "pino";
+import { ZaloApiError } from "zca-js";
 import { markSent, revertSendingToApproved, type OutboxItem } from "../storage/outbox-store.js";
 import { recordSendFailure } from "./non-friend-send-failure-guard.js";
 import { isNotSentNetworkError, shortRaw, ZaloNoMsgIdError } from "./outbox-send-failure-kinds.js";
@@ -48,7 +49,7 @@ export async function sendOneClaimedItem(item: OutboxItem, d: SendOneDeps, allow
     }
     const message = err instanceof Error ? err.message : String(err);
     const raw = err instanceof ZaloNoMsgIdError ? shortRaw(err.raw) : undefined;
-    if (recordSendFailure(db, item, message).killed) {
+    if (recordSendFailure(db, item, message, err instanceof ZaloApiError ? err.code : null).killed) {
       log.error({ id: item.id, err, raw }, "Gửi hỏng - đã BẬT kill switch, cần người dùng kiểm tra rồi mở lại");
     } else {
       log.warn({ id: item.id, err, raw }, "Gửi tới người chưa kết bạn hỏng - chỉ đánh hỏng tin này");

@@ -291,3 +291,5 @@ Bản gọn theo tính năng. Ví dụ và số liệu chỉ mô tả hành vi, 
   và một lần cho mọi nhóm (tối đa 100 nơi mỗi lần), thay vì gửi lại thành tin thường cho từng nơi, cách nhau 1 giây. Lệnh này
   mang được định dạng, trước đây kho hiểu nhầm là chỉ mang chữ trơn.
 - Nơi Zalo từ chối thì gửi lại một lần thành tin thường, vẫn giữ định dạng. Lời nhắn kèm có định dạng vẫn gửi kiểu thường.
+- Người chưa kết bạn không nhận tin từ bạn (Zalo báo mã 127) chỉ hỏng riêng tin tới người đó: không gửi lại kiểu khác, không tính
+  vào luật 3 người liền hỏng thì tự khóa. Áp dụng cho mọi kiểu gửi. Các lỗi khác vẫn khóa như cũ.

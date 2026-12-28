@@ -142,6 +142,22 @@ describe("chuyển tiếp tới nhiều nơi: mỗi phần một lượt, đúng
     assert.deepEqual(s.statusOf("u-binh"), ["sent", "approved"], "khóa rồi thì phần sau chờ mở khóa");
   });
 
+  it("nhiều người lạ không nhận tin từ mình (mã 127): không gửi lại, không khóa, phần sau bỏ qua họ; bạn bè bị mã đó thì vẫn gửi lại", async () => {
+    const strangers = ["u-la", "u-la-2", "u-la-3", "u-la-4"];
+    const s = setup((ids, call) => new Map(ids.map((id) => [id, call === 1 && id !== "u-lan" ? { ok: false, code: "127" } : { ok: true, msgId: `m${call}-${id}` }])));
+    for (const u of strangers.slice(1)) upsertMessage(s.db, sampleMessage({ msgId: `m-${u}`, threadId: u, senderId: u, text: "x" }), { source: "live", receivedAt: T0.toISOString() });
+    assert.equal(s.forward(["u-lan", "u-binh", ...strangers]).ok, true);
+    await s.drain();
+    assert.deepEqual(s.log, [
+      `chuyển tiếp user [u-lan,u-binh,${strangers.join(",")}]: Dê trắng gặm lá`,
+      "tin thường u-binh: Dê trắng gặm lá",
+      "chuyển tiếp user [u-lan,u-binh]: Dê đen leo dốc",
+    ]);
+    for (const u of strangers) assert.deepEqual(s.statusOf(u), ["failed", "failed"]);
+    assert.match(s.items().find((i) => i.threadId === "u-la")!.error ?? "", /không nhận tin từ bạn.*127/);
+    assert.equal(getKillSwitch(s.db).killed, false);
+  });
+
   it("người lạ hỏng ở phần trước: phần sau tới người đó không gửi nữa, nơi khác vẫn nhận đủ", async () => {
     const s = setup((ids, call) => (call === 1 ? new Map(ids.map((id) => [id, id === "u-la" ? { ok: false, code: "5" } : { ok: true, msgId: `m-${id}` }])) : undefined!));
     // Gửi lại kiểu thường tới người lạ cũng hỏng

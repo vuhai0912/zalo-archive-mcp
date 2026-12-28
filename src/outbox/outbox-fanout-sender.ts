@@ -6,7 +6,7 @@ import { markSent, revertSendingToApproved, type OutboxItem } from "../storage/o
 import { getKillSwitch } from "../storage/send-control-store.js";
 import type { ForwardPhotoFn, ForwardPhotoSource } from "../zalo/zca-forward-photo-by-renew-link-api.js";
 import type { ForwardManyFn } from "../zalo/zca-forward-to-many-api.js";
-import { recordSendFailure } from "./non-friend-send-failure-guard.js";
+import { isRefusedByNonFriend, recordSendFailure } from "./non-friend-send-failure-guard.js";
 import { isNotSentNetworkError, NO_MSG_ID_HINT } from "./outbox-send-failure-kinds.js";
 import type { ZaloForwardContent } from "./outbox-zalo-forward-content.js";
 
@@ -36,7 +36,8 @@ export type FanoutDeps = {
  *
  * Tin chữ (`many`, cả chữ có định dạng): một lần gọi API chuyển tiếp cho mọi người + một lần cho mọi nhóm (mỗi lần tối đa 100
  * nơi). Một ảnh lẻ (`photo`): Zalo cấp link ảnh mới rồi chuyển tiếp, lần lượt từng nơi, không tải ảnh lên lại. Nơi Zalo từ chối
- * (hoặc cả lần gọi bị Zalo trả lỗi) thì gửi lại nơi đó kiểu thường MỘT lần, vẫn kèm định dạng. Lỗi mạng mà yêu cầu chưa rời máy
+ * (hoặc cả lần gọi bị Zalo trả lỗi) thì gửi lại nơi đó kiểu thường MỘT lần, vẫn kèm định dạng; riêng người chưa kết bạn không
+ * nhận tin từ mình (mã 127) thì đánh hỏng luôn, không gửi lại. Lỗi mạng mà yêu cầu chưa rời máy
  * thì trả các mục chưa xong về hàng đợi. Lỗi không rõ Zalo đã nhận chưa thì đánh hỏng (và khóa như mọi lỗi gửi), không gửi lại.
  */
 export async function sendFanoutPart(items: OutboxItem[], content: ZaloForwardContent | null, d: FanoutDeps): Promise<number> {
@@ -97,6 +98,8 @@ async function forwardChunk(chunk: OutboxItem[], content: Extract<ZaloForwardCon
     if (r?.ok) {
       markSent(d.db, item.id, r.msgId);
       sent.push(item.id);
+    } else if (r && isRefusedByNonFriend(d.db, item, r.code)) {
+      failItem(item, "Zalo từ chối chuyển tiếp", d, r.code);
     } else if (r) {
       d.log.warn({ id: item.id, code: r.code }, "Zalo từ chối chuyển tiếp tới nơi này - gửi kiểu thường");
       fallback.push(item);
@@ -142,6 +145,10 @@ async function forwardPhotoToEach(items: OutboxItem[], photo: ForwardPhotoSource
         d.log.warn({ id: item.id, err }, "Mạng chưa sẵn sàng, lệnh chuyển tiếp ảnh chưa rời máy - trả về hàng đợi");
         return { fallback: [], retryAfterMs: d.holdForNetwork() };
       }
+      if (err instanceof ZaloApiError && isRefusedByNonFriend(d.db, item, err.code)) {
+        failItem(item, err.message, d, err.code);
+        continue;
+      }
       if (err instanceof ZaloApiError && err.code !== null) {
         d.log.warn({ id: item.id, code: err.code, msg: err.message }, "Zalo không nhận lệnh chuyển tiếp ảnh tới nơi này - tải ảnh từ kho lên");
         fallback.push(item);
@@ -171,9 +178,9 @@ async function sendOneByOne(items: OutboxItem[], d: FanoutDeps): Promise<number>
   return 0;
 }
 
-function failItem(item: OutboxItem, message: string, d: FanoutDeps): void {
-  const killed = recordSendFailure(d.db, item, message).killed;
-  d.log[killed ? "error" : "warn"]({ id: item.id }, killed ? "Chuyển tiếp hỏng - đã BẬT kill switch" : "Chuyển tiếp tới người chưa kết bạn hỏng");
+function failItem(item: OutboxItem, message: string, d: FanoutDeps, code: string | number | null = null): void {
+  const killed = recordSendFailure(d.db, item, message, code).killed;
+  d.log[killed ? "error" : "warn"]({ id: item.id, code }, killed ? "Chuyển tiếp hỏng - đã BẬT kill switch" : "Chuyển tiếp tới người chưa kết bạn hỏng");
 }
 
 function revertAll(items: OutboxItem[], db: DatabaseSync): void {

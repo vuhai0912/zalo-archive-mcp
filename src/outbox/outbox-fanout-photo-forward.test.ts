@@ -123,6 +123,16 @@ describe("chuyển tiếp một ảnh: Zalo cấp link mới cho từng nơi, kh
     assert.deepEqual([s.statusOf("u-lan"), s.statusOf("u-binh")], [["sent"], ["sent"]]);
   });
 
+  it("người lạ không nhận tin từ mình (mã 127): không tải ảnh lên gửi lại, không khóa, nơi khác vẫn chuyển tiếp", async () => {
+    const s = setup((req) => (req.threadId === "u-la" ? new ZaloApiError("Không thể nhận tin nhắn từ bạn.", 127) : undefined));
+    upsertMessage(s.db, sampleMessage({ msgId: "s5", threadId: "u-la", senderId: "u-la", text: "x" }), { source: "live", receivedAt: T0.toISOString() });
+    s.forward(["u-la", "u-binh"]);
+    await s.drain();
+    assert.deepEqual(s.log, ["chuyển tiếp ảnh u-la: https://f1.zdn.vn/a-hd.jpg", "chuyển tiếp ảnh u-binh: https://f1.zdn.vn/a-hd.jpg"]);
+    assert.deepEqual([s.statusOf("u-la"), s.statusOf("u-binh")], [["failed"], ["sent"]]);
+    assert.equal(getKillSwitch(s.db).killed, false);
+  });
+
   it("mạng chưa sẵn sàng giữa chừng: nơi đã gửi giữ nguyên, nơi chưa gửi trở về hàng đợi rồi gửi lại, không gửi trùng", async () => {
     const s = setup((_req, call) => (call === 2 ? fetchFailed("ENOTFOUND") : undefined));
     s.forward(["u-lan", "u-binh", "g-1"]);

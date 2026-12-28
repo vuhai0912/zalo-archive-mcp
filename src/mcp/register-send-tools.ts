@@ -122,7 +122,7 @@ export function registerSendTools(server: McpServer, ctx: SendToolContext): void
         "sang người kế tiếp; chỉ gửi trong khung giờ của lô (Cài đặt), không trần ngày. Có thể hẹn ngày giờ bắt đầu. Chữ định " +
         "dạng được như send_message. CÓ FILE: trước khi gọi liệt kê cho người dùng người nhận, từng file và nội dung rồi CHỜ " +
         "đồng ý (như send_file). Gửi cùng MỘT nội dung có sẵn trong kho cho nhiều nơi thì dùng forward_message. Gửi tới người " +
-        "chưa kết bạn hỏng (họ không nhận tin người lạ...) thì chỉ người đó hỏng; 3 người liền hỏng thì kho tự khóa.",
+        "chưa kết bạn hỏng (họ không nhận tin người lạ...) thì chỉ người đó hỏng; 3 người liền hỏng thì kho tự khóa (không tính người Zalo báo không nhận tin từ bạn, mã 127).",
       inputSchema: {
         items: z
           .array(z.object({ thread_id: threadId, text: formattedText.optional(), messages: batchMessages.optional() }))

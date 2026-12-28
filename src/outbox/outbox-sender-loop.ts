@@ -91,8 +91,8 @@ const WAKE_LAG_MS = 60_000;
  * Chuyển tiếp tới nhiều nơi: mỗi phần gửi một lượt tới mọi nơi (outbox-fanout-sender.ts), phần sau chờ phần trước xong.
  * Lỗi gửi đầu tiên bật kill switch - nick chính không được thử lại mù quáng. Ngoại lệ:
  * - lỗi mạng mà yêu cầu chưa rời máy (`outbox-send-failure-kinds.ts`): Zalo chưa nhận gì, trả tin về hàng đợi, chờ rồi gửi lại;
- * - tin tới người chưa kết bạn hỏng chỉ hỏng riêng tin đó, trừ khi nhiều người liền nhau cùng hỏng
- *   (`non-friend-send-failure-guard.ts`).
+ * - tin tới người chưa kết bạn hỏng chỉ hỏng riêng tin đó, trừ khi nhiều người liền nhau cùng hỏng; người từ chối bằng mã 127
+ *   thì không tính (`non-friend-send-failure-guard.ts`).
  * Không bao giờ gửi lại một tin Zalo có thể đã nhận (kể cả khi hỏng): gửi hai lần trên nick chính tệ hơn thiếu một tin.
  */
 export class OutboxSender {

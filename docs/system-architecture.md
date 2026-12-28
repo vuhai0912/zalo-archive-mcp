@@ -215,8 +215,8 @@ Thao tác trên một tin ở dashboard (rê chuột: Trả lời, Chia sẻ, Th
   `content.params`) và `reference`, kèm `decorLog`, đều trỏ về mã tin + giờ của tin gốc (theo Zalo PC; gửi thật 2026-12-26 tới
   hội thoại 1-1: giữ nguyên chữ đậm, màu, cỡ chữ, gạch đầu dòng, cả đoạn mang nhiều mã như `b,c_...`). Để định dạng ở
   `textProperties` thì Zalo lặng lẽ bỏ hết. Chưa đo trên Zalo thật: nhóm, và `rtfProps` khi thiếu `reference` / `decorLog`.
-  Nơi Zalo từ chối (hoặc cả lần gọi bị Zalo trả mã lỗi) gửi lại một lần thành tin thường, vẫn kèm định dạng; Zalo không nhắc
-  tới nơi nào thì nơi đó hỏng + khóa; lỗi mạng chưa rời máy thì cả lượt về hàng đợi. Gửi từng nơi kiểu thường, cách 1 giây:
+  Nơi Zalo từ chối (hoặc cả lần gọi bị Zalo trả mã lỗi) gửi lại một lần thành tin thường, vẫn kèm định dạng; riêng người chưa
+  kết bạn không nhận tin từ mình (mã 127) thì hỏng luôn, không gửi lại (chuyển tiếp ảnh lẻ cũng vậy); Zalo không nhắc tới nơi nào thì nơi đó hỏng + khóa; lỗi mạng chưa rời máy thì cả lượt về hàng đợi. Gửi từng nơi kiểu thường, cách 1 giây:
   chùm ảnh, và chữ có định dạng không dẫn được tới tin gốc (lời nhắn kèm, tin gốc đã xóa khỏi kho hay chỉ có mã tạm từ điện
   thoại). Một ảnh lẻ (`outbox/outbox-zalo-forward-content.ts` đọc link + kích thước từ dữ liệu gốc của tin) đi như
   Zalo Web (đo 2026-12-08), không tải ảnh lên lại, lần lượt từng nơi (`zalo/zca-forward-photo-by-renew-link-api.ts`):
@@ -338,7 +338,9 @@ Cổng kiểm LÚC GỬI và kiểm lại ngay trước khi gọi Zalo:
 
 Lỗi gửi đầu tiên bật kill switch. Ngoại lệ (`outbox/non-friend-send-failure-guard.ts`): tin 1-1 tới người chưa kết bạn hỏng
 (họ không nhận tin người lạ, chặn mình...) chỉ đánh `failed` tin đó; 3 người chưa kết bạn khác nhau hỏng liền nhau (không có
-lần gửi được nào xen giữa) thì bật kill switch vì nhiều khả năng chính nick bị Zalo giới hạn nhắn người lạ. Mục `sending` bỏ dở
+lần gửi được nào xen giữa) thì bật kill switch vì nhiều khả năng chính nick bị Zalo giới hạn nhắn người lạ. Riêng mã 127
+("Không thể nhận tin nhắn từ bạn.") là người đó từ chối: không cộng vào chuỗi 3 người, cũng không xóa chuỗi (người dùng chốt
+2026-12-26). Đổi lại, nếu Zalo cũng dùng mã này khi giới hạn nick thì kho không tự khóa. Bạn bè trả mã 127 vẫn khóa. Mục `sending` bỏ dở
 thành `failed`, không tự gửi lại.
 
 Phân loại lỗi (`outbox/outbox-send-failure-kinds.ts`): lỗi mạng mà yêu cầu chưa rời máy (mã `ENOTFOUND`, `EAI_AGAIN`,

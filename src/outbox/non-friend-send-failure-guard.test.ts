@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ZaloApiError } from "zca-js";
 import { parseEnv } from "../config/env-schema.js";
 import { createSilentLogger } from "../shared/logger.js";
 import { openArchiveDatabase } from "../storage/open-archive-database.js";
@@ -12,17 +13,19 @@ const env = parseEnv({});
 // 10:00 giờ VN
 const AT_10AM = new Date("2026-03-10T03:00:00.000Z");
 
-/** Vòng gửi thật với Zalo giả: người nhận nằm trong `failFor` thì Zalo báo lỗi */
+/** Vòng gửi thật với Zalo giả: người nhận nằm trong `failFor` thì Zalo báo lỗi, trong `refuses` thì Zalo từ chối bằng mã 127 */
 function setup() {
   const db = openArchiveDatabase(":memory:");
   replaceFriendDirectory(db, [{ threadId: "u-lan", name: "Lan" }]);
   const failFor = new Set<string>();
+  const refuses = new Set<string>();
   let clock = AT_10AM;
   const sender = new OutboxSender({
     db,
     env,
     log: createSilentLogger(),
     sendText: async (threadId) => {
+      if (refuses.has(threadId)) throw new ZaloApiError("Không thể nhận tin nhắn từ bạn.", 127);
       if (failFor.has(threadId)) throw new Error("Người này không nhận tin nhắn từ người lạ");
       return { msgId: String(clock.getTime()) };
     },
@@ -45,7 +48,7 @@ function setup() {
     return getOutboxItem(db, id)!;
   };
   let id_seq = 1;
-  return { db, failFor, sendOne };
+  return { db, failFor, refuses, sendOne };
 }
 
 describe("lỗi gửi tới người chưa kết bạn", () => {
@@ -84,6 +87,34 @@ describe("lỗi gửi tới người chưa kết bạn", () => {
     t.failFor.add("u-chua-ket-ban-1");
     for (let i = 0; i < 3; i++) await t.sendOne("u-chua-ket-ban-1");
     assert.equal(getKillSwitch(t.db).killed, false);
+  });
+
+  it("người chưa kết bạn không nhận tin từ mình (mã 127): chỉ hỏng tin đó, bao nhiêu người liền nhau cũng không khóa", async () => {
+    const t = setup();
+    for (const u of ["u-chua-ket-ban-1", "u-chua-ket-ban-2", "u-chua-ket-ban-3", "u-chua-ket-ban-4"]) {
+      t.refuses.add(u);
+      const item = await t.sendOne(u);
+      assert.equal(item.status, "failed");
+      assert.match(item.error ?? "", /không nhận tin từ bạn.*127/);
+    }
+    assert.equal(getKillSwitch(t.db).killed, false);
+  });
+
+  it("mã 127 xen giữa không cộng vào cũng không xóa chuỗi hỏng: 3 người hỏng vì lỗi khác vẫn khóa", async () => {
+    const t = setup();
+    for (const u of ["u-chua-ket-ban-1", "u-chua-ket-ban-3", "u-chua-ket-ban-4"]) t.failFor.add(u);
+    t.refuses.add("u-chua-ket-ban-2");
+    for (const u of ["u-chua-ket-ban-1", "u-chua-ket-ban-2", "u-chua-ket-ban-3"]) await t.sendOne(u);
+    assert.equal(getKillSwitch(t.db).killed, false, "mới 2 người hỏng vì lỗi khác");
+    await t.sendOne("u-chua-ket-ban-4");
+    assert.equal(getKillSwitch(t.db).killed, true);
+  });
+
+  it("bạn bè trả mã 127: khóa như cũ", async () => {
+    const t = setup();
+    t.refuses.add("u-lan");
+    assert.equal((await t.sendOne("u-lan")).status, "failed");
+    assert.equal(getKillSwitch(t.db).killed, true);
   });
 
   it("tin tới bạn bè hỏng: khóa như cũ", async () => {

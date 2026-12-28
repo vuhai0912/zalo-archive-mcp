@@ -96,8 +96,9 @@ Cách làm đúng:
   (lô): mỗi người một chuỗi tin theo thứ tự (chữ, ảnh / file...), gửi hết người này rồi nghỉ nhịp ngẫu nhiên sang người kế,
   tới bạn bè lẫn người chưa kết bạn (không nhóm), khung giờ riêng, KHÔNG trần ngày (người dùng chốt 2026-12-08).
   Kill switch luôn có hiệu lực; lỗi gửi đầu tiên tự bật, trừ lỗi gửi tới người chưa kết bạn (chỉ hỏng tin đó; 3 người
-  liền hỏng thì bật; lỗi mạng mà yêu cầu chưa rời máy thì trả tin về hàng đợi, gửi lại, không bật - người dùng chốt
-  2026-12-08). Số chỉnh trên dashboard (Cài đặt).
+  liền hỏng thì bật, KHÔNG tính người từ chối bằng mã 127, cũng không gửi lại cho họ - người dùng chốt 2026-12-26; lỗi
+  mạng mà yêu cầu chưa rời máy thì trả tin về hàng đợi, gửi lại, không bật - người dùng chốt 2026-12-08). Số chỉnh trên
+  dashboard (Cài đặt).
 - **Tin chữ luôn gửi SAU ảnh / file** (người dùng chốt 2026-11-10). Gửi chữ kèm file: một lệnh `send_file` có `text`, không
   gọi `send_message` trước. Daemon gửi theo thứ tự: chùm ảnh (mọi ảnh trong một lần, Zalo hiện thành một chùm), rồi file khác,
   rồi tin chữ (`sendFilesThenText` trong `src/outbox/outbox-zalo-attachments.ts`) - không để chữ thành chú thích ảnh.
